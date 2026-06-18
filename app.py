@@ -4,11 +4,19 @@ Discover lights, pick a monitor, calibrate/lay out segments, tune the feel, and
 Start/Stop the screen sync - all in one window. Built on Tkinter so it packages
 into a single EXE with no extra runtime dependencies.
 """
+import os
+import sys
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
 from engine import SyncEngine, generate_segments
+
+
+def _resource(name):
+    """Path to a bundled resource, whether running from source or a PyInstaller EXE."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
 
 
 class App(tk.Tk):
@@ -17,6 +25,10 @@ class App(tk.Tk):
         self.title("Govee Game Sync")
         self.geometry("520x680")
         self.minsize(480, 640)
+        try:
+            self.iconbitmap(_resource("icon.ico"))
+        except Exception:
+            pass
 
         self.engine = SyncEngine()
         self.monitors = self.engine.list_monitors()
@@ -41,6 +53,17 @@ class App(tk.Tk):
         self.start_btn.pack(side="right")
         self.stop_btn = ttk.Button(top, text="Stop", command=self.on_stop, state="disabled")
         self.stop_btn.pack(side="right", padx=6)
+
+        # Mode selector (Screen sync vs iRacing telemetry)
+        modef = ttk.Frame(self)
+        modef.pack(fill="x", **pad)
+        ttk.Label(modef, text="Mode:").pack(side="left")
+        init_mode = "iracing" if self.engine.cfg.get("mode") == "iracing" else "segments"
+        self.mode_var = tk.StringVar(value=init_mode)
+        ttk.Radiobutton(modef, text="Screen sync", value="segments",
+                        variable=self.mode_var).pack(side="left", padx=8)
+        ttk.Radiobutton(modef, text="iRacing", value="iracing",
+                        variable=self.mode_var).pack(side="left", padx=8)
 
         # Devices
         dev = ttk.LabelFrame(self, text="1. Lights & monitor")
@@ -140,6 +163,7 @@ class App(tk.Tk):
 
     def _widgets_to_cfg(self):
         cfg = self.engine.cfg
+        cfg["mode"] = self.mode_var.get()
         cfg["monitor"] = self.monitor_combo.current() if self.monitor_combo.current() >= 0 else 1
         cfg["brightness"] = int(self.bright_scale._var.get())
         cfg["smoothing"] = round(float(self.smooth_scale._var.get()), 2)

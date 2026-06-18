@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Govee Game Sync — Per-segment screen-reactive lighting for your Govee bars</title>
+<meta name="description" content="Free, local, open-source Windows app that syncs Govee RGBIC light bars to your PC screen with true per-segment DreamView color. Reacts to any game or content. No cloud, no subscription." />
+<meta name="theme-color" content="#0a0a0f" />
+
+<!-- Open Graph -->
+<meta property="og:title" content="Govee Game Sync" />
+<meta property="og:description" content="Sync your Govee RGBIC light bars to whatever is on your PC screen — true per-segment color, fully local, free and open source." />
+<meta property="og:type" content="website" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --bg: #08080c;
+    --bg-2: #0d0d14;
+    --panel: #13131c;
+    --panel-2: #181824;
+    --border: #24243340;
+    --text: #eef0f6;
+    --muted: #a3a6b8;
+    --muted-2: #71748a;
+    --rgb-r: #ff3b6b;
+    --rgb-g: #2bff9a;
+    --rgb-b: #3b8bff;
+    --accent: #7c5cff;
+    --radius: 16px;
+    --maxw: 1080px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Ambient gradient backdrop */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+      radial-gradient(900px 600px at 15% -5%, rgba(124, 92, 255, 0.18), transparent 60%),
+      radial-gradient(800px 600px at 90% 0%, rgba(59, 139, 255, 0.14), transparent 55%),
+      radial-gradient(900px 700px at 50% 110%, rgba(43, 255, 154, 0.08), transparent 60%),
+      linear-gradient(180deg, var(--bg), var(--bg-2));
+  }
+
+  a { color: inherit; }
+
+  h1, h2, h3 { font-family: 'Space Grotesk', 'Inter', sans-serif; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
+
+  .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Header ---------- */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    backdrop-filter: blur(12px);
+    background: rgba(8, 8, 12, 0.6);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    max-width: var(--maxw);
+    margin: 0 auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+  .brand .dots { display: flex; gap: 4px; }
+  .brand .dots span {
+    width: 9px; height: 9px; border-radius: 50%;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .nav-links { display: flex; align-items: center; gap: 22px; font-size: 0.92rem; }
+  .nav-links a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-ghost {
+    border: 1px solid var(--border);
+    padding: 8px 16px;
+    border-radius: 10px;
+    color: var(--text) !important;
+  }
+  .nav-ghost:hover { border-color: var(--accent); }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 15px 28px;
+    border-radius: 12px;
+    transition: transform 0.15s ease, box-shadow 0.25s ease, border-color 0.2s;
+    font-size: 1.02rem;
+  }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(100deg, #7c5cff, #3b8bff 55%, #2bff9a);
+    box-shadow: 0 10px 30px -8px rgba(124, 92, 255, 0.6);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 40px -10px rgba(59, 139, 255, 0.7); }
+  .btn-ghost {
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 70px 0 50px; text-align: center; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 7px 14px;
+    border-radius: 999px;
+    margin-bottom: 26px;
+  }
+  .eyebrow .pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--rgb-g);
+    box-shadow: 0 0 10px var(--rgb-g);
+    animation: pulse 2s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .hero h1 {
+    font-size: clamp(2.4rem, 6vw, 4.1rem);
+    font-weight: 700;
+    margin-bottom: 18px;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(100deg, #ff3b6b, #7c5cff 40%, #3b8bff 70%, #2bff9a);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p.tagline {
+    font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 36px;
+  }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+  .hero-sub {
+    margin-top: 20px;
+    font-size: 0.85rem;
+    color: var(--muted-2);
+  }
+
+  /* ---------- Light bar visual ---------- */
+  .lightbar-stage {
+    margin: 56px auto 0;
+    max-width: 760px;
+  }
+  .screen {
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: linear-gradient(160deg, var(--panel-2), #0c0c14);
+    padding: 26px;
+    box-shadow: 0 30px 80px -30px rgba(0,0,0,0.8);
+  }
+  .lightbar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .seg {
+    height: 84px;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  /* Each of the 6 LED segments cycles through colors with offset delays
+     to convey independent per-segment control. */
+  .seg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    animation: ledcycle 9s infinite linear;
+    filter: saturate(1.1);
+  }
+  .seg.s1::after { animation-delay: 0s; }
+  .seg.s2::after { animation-delay: -1.5s; }
+  .seg.s3::after { animation-delay: -3s; }
+  .seg.s4::after { animation-delay: -4.5s; }
+  .seg.s5::after { animation-delay: -6s; }
+  .seg.s6::after { animation-delay: -7.5s; }
+
+  @keyframes ledcycle {
+    0%   { background: #ff3b6b; box-shadow: inset 0 0 40px #ff3b6b; }
+    20%  { background: #ff8a3b; box-shadow: inset 0 0 40px #ff8a3b; }
+    40%  { background: #2bff9a; box-shadow: inset 0 0 40px #2bff9a; }
+    60%  { background: #3b8bff; box-shadow: inset 0 0 40px #3b8bff; }
+    80%  { background: #b65cff; box-shadow: inset 0 0 40px #b65cff; }
+    100% { background: #ff3b6b; box-shadow: inset 0 0 40px #ff3b6b; }
+  }
+
+  /* Glow cast underneath the bar — the "spill" onto the wall */
+  .lightbar-glow {
+    height: 60px;
+    margin-top: -10px;
+    filter: blur(28px);
+    opacity: 0.65;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #ff3b6b, #ff8a3b, #2bff9a, #3b8bff, #b65cff, #ff3b6b);
+    background-size: 200% 100%;
+    animation: glowshift 9s infinite linear;
+  }
+  @keyframes glowshift { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+  .seg-labels {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+    font-size: 0.72rem;
+    color: var(--muted-2);
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+  .stage-caption {
+    text-align: center;
+    margin-top: 22px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .seg::after, .lightbar-glow, .eyebrow .pulse { animation: none; }
+    .seg.s1::after { background: #ff3b6b; }
+    .seg.s2::after { background: #ff8a3b; }
+    .seg.s3::after { background: #2bff9a; }
+    .seg.s4::after { background: #3b8bff; }
+    .seg.s5::after { background: #b65cff; }
+    .seg.s6::after { background: #ff5ec4; }
+  }
+
+  /* ---------- Sections ---------- */
+  section { padding: 64px 0; }
+  .section-head { text-align: center; max-width: 640px; margin: 0 auto 44px; }
+  .section-head h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin-bottom: 12px; }
+  .section-head p { color: var(--muted); margin: 0; }
+
+  .grid { display: grid; gap: 18px; }
+  .features { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: #34344a; }
+  .card .ico {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: grid; place-items: center;
+    font-size: 1.3rem;
+    margin-bottom: 16px;
+    background: rgba(124, 92, 255, 0.12);
+    border: 1px solid rgba(124, 92, 255, 0.25);
+  }
+  .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
+  .card p { color: var(--muted); margin: 0; font-size: 0.95rem; }
+
+  /* Steps */
+  .steps { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); counter-reset: step; }
+  .step {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px 24px;
+    position: relative;
+  }
+  .step .num {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.4rem;
+    background: linear-gradient(100deg, #7c5cff, #2bff9a);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .step h3 { font-size: 1.05rem; margin-bottom: 6px; }
+  .step p { color: var(--muted); margin: 0; font-size: 0.92rem; }
+
+  /* Requirements */
+  .req {
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+  }
+  .req ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .req li { display: flex; gap: 14px; align-items: flex-start; color: var(--muted); }
+  .req li .chk {
+    color: var(--rgb-g);
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-weight: 700;
+  }
+  .req li strong { color: var(--text); font-weight: 600; }
+
+  /* CTA band */
+  .cta-band {
+    text-align: center;
+    background:
+      radial-gradient(600px 300px at 50% 0%, rgba(124, 92, 255, 0.18), transparent 70%),
+      var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 56px 30px;
+  }
+  .cta-band h2 { font-size: clamp(1.6rem, 4vw, 2.3rem); margin-bottom: 14px; }
+  .cta-band p { color: var(--muted); margin: 0 auto 28px; max-width: 480px; }
+
+  /* ---------- Footer ---------- */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 0;
+    margin-top: 30px;
+    color: var(--muted-2);
+    font-size: 0.9rem;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .foot a { color: var(--muted); text-decoration: none; }
+  .foot a:hover { color: var(--text); }
+  .foot .links { display: flex; gap: 22px; flex-wrap: wrap; }
+
+  @media (max-width: 620px) {
+    .nav-links a:not(.nav-ghost) { display: none; }
+    .seg { height: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <nav class="nav" aria-label="Primary">
+    <div class="brand">
+      <span class="dots" aria-hidden="true">
+        <span style="color:#ff3b6b;background:#ff3b6b"></span>
+        <span style="color:#3b8bff;background:#3b8bff"></span>
+        <span style="color:#2bff9a;background:#2bff9a"></span>
+      </span>
+      Govee Game Sync
+    </div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#requirements">Requirements</a>
+      <a class="nav-ghost" href="https://github.com/OblivionsPeak/govee-game-sync">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow"><span class="pulse" aria-hidden="true"></span> Local · Free · Open Source</span>
+      <h1>Your Govee bars,<br /><span class="grad">in sync with your screen.</span></h1>
+      <p class="tagline">
+        A free Windows app that mirrors whatever is on your PC to your Govee RGBIC light bars —
+        true per-segment color that reacts to <strong>any</strong> game or content. No cloud. No subscription.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/OblivionsPeak/govee-game-sync/releases/latest/download/GoveeGameSync.exe">
+          ⬇ Download for Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/OblivionsPeak/govee-game-sync">View on GitHub</a>
+      </div>
+      <p class="hero-sub">Single EXE · No install · No Python required · MIT licensed</p>
+
+      <!-- Faux light-bar visual (pure CSS) -->
+      <div class="lightbar-stage">
+        <div class="screen">
+          <div class="lightbar" role="img" aria-label="A row of six light-bar segments, each glowing a different color independently, illustrating per-segment screen-reactive lighting.">
+            <div class="seg s1"></div>
+            <div class="seg s2"></div>
+            <div class="seg s3"></div>
+            <div class="seg s4"></div>
+            <div class="seg s5"></div>
+            <div class="seg s6"></div>
+          </div>
+          <div class="lightbar-glow" aria-hidden="true"></div>
+          <div class="seg-labels" aria-hidden="true">
+            <span>LED 1</span><span>LED 2</span><span>LED 3</span>
+            <span>LED 4</span><span>LED 5</span><span>LED 6</span>
+          </div>
+        </div>
+        <p class="stage-caption">6 independently-controlled regions — e.g. 3 LEDs per bar × 2 bars — driven straight from your screen.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Built for real per-segment lighting</h2>
+        <p>Most sync tools paint your whole bar one color. Govee Game Sync drives each LED region on its own.</p>
+      </div>
+      <div class="grid features">
+        <article class="card">
+          <div class="ico" aria-hidden="true">🎚️</div>
+          <h3>True per-segment DreamView</h3>
+          <p>Uses Govee's DreamView protocol to color each LED region independently — 3 LEDs per bar × 2 bars = 6 regions mapped to your screen.</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">🎮</div>
+          <h3>Works with any game</h3>
+          <p>It reads your monitor, not a game integration — so it reacts to any game, video, or app on screen with no per-title setup.</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">🔒</div>
+          <h3>Local &amp; private</h3>
+          <p>Talks to your lights over Govee's local LAN API on your own network. Low latency, no cloud round-trips, no account, no subscription.</p>
+        </article>
+        <article class="card">
+          <div class="ico" aria-hidden="true">✨</div>
+          <h3>Free &amp; open source</h3>
+          <p>MIT licensed and fully open. A free alternative to paid screen-sync services — inspect it, fork it, make it yours.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Up and running in four steps</h2>
+        <p>Everything is configured in-app. No config files, no command line.</p>
+      </div>
+      <div class="grid steps">
+        <div class="step">
+          <span class="num">01</span>
+          <h3>Enable LAN Control</h3>
+          <p>In the Govee Home app, turn on LAN Control for your light bars so the app can reach them on your network.</p>
+        </div>
+        <div class="step">
+          <span class="num">02</span>
+          <h3>Download &amp; run</h3>
+          <p>Grab the single EXE and launch it. No install, no Python — just open and go.</p>
+        </div>
+        <div class="step">
+          <span class="num">03</span>
+          <h3>Discover &amp; lay out</h3>
+          <p>Auto-discover your lights, pick your monitor, then calibrate the segment layout and tune brightness, smoothing, saturation, and FPS.</p>
+        </div>
+        <div class="step">
+          <span class="num">04</span>
+          <h3>Hit Start</h3>
+          <p>Press Start and your bars come alive, mirroring the screen region by region in real time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REQUIREMENTS -->
+  <section id="requirements">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>What you need</h2>
+        <p>A quick compatibility check before you download.</p>
+      </div>
+      <div class="req">
+        <ul>
+          <li>
+            <span class="chk" aria-hidden="true">✓</span>
+            <span><strong>A Govee RGBIC bar with LAN Control + DreamView</strong> — such as the H6056 Flow Plus. Per-segment color requires DreamView support.</span>
+          </li>
+          <li>
+            <span class="chk" aria-hidden="true">✓</span>
+            <span><strong>LAN Control enabled</strong> in the Govee Home app, with your PC and lights on the same local network.</span>
+          </li>
+          <li>
+            <span class="chk" aria-hidden="true">✓</span>
+            <span><strong>Windows</strong> — ships as a single EXE. No install and no Python runtime required.</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA BAND -->
+  <section>
+    <div class="wrap">
+      <div class="cta-band">
+        <h2>Light up your setup</h2>
+        <p>Download the latest build and have your Govee bars reacting to your screen in minutes.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/OblivionsPeak/govee-game-sync/releases/latest/download/GoveeGameSync.exe">
+            ⬇ Download for Windows
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/OblivionsPeak/govee-game-sync/releases">All releases</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>© <span id="yr">2026</span> Govee Game Sync · Not affiliated with Govee.</div>
+    <div class="links">
+      <a href="https://github.com/OblivionsPeak/govee-game-sync">GitHub Repo</a>
+      <a href="https://github.com/OblivionsPeak/govee-game-sync/releases">Releases</a>
+      <a href="https://github.com/OblivionsPeak/govee-game-sync/blob/main/LICENSE">MIT License</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

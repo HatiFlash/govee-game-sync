@@ -8,5 +8,15 @@
   "monitor": 1,
   "segment_y": 0.6,
   "segment_h": 0.4,
+  "shift_rpm_fallback": 7500,
+  "flag_colors": {
+    "green": [0, 255, 0],
+    "yellow": [255, 140, 0],
+    "blue": [0, 80, 255],
+    "white": [255, 255, 255],
+    "black": [255, 0, 0],
+    "checkered_a": [0, 0, 0],
+    "checkered_b": [255, 255, 255]
+  },
   "devices": []
 }

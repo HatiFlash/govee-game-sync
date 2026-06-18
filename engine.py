@@ -15,7 +15,7 @@ from govee_lan import discover, GoveeDevice
 from sync import average_color, rect_slice
 
 DEFAULTS = {
-    "mode": "segments",
+    "mode": "segments",   # "segments" | "ambient" | "iracing"
     "fps": 30,
     "brightness": 90,
     "smoothing": 0.5,
@@ -24,6 +24,7 @@ DEFAULTS = {
     "monitor": 1,
     "segment_y": 0.60,
     "segment_h": 0.40,
+    "shift_rpm_fallback": 7500,   # iracing mode: used if the car's value is absent
     "devices": [],   # [{"ip","sku","segments":[{x,y,w,h}...]}]
 }
 
@@ -133,6 +134,9 @@ class SyncEngine:
 
     def _run(self):
         self.status = "running"
+        if self.cfg.get("mode") == "iracing":
+            self._run_iracing()
+            return
         targets = [(GoveeDevice(d["ip"], d.get("sku")), d.get("segments") or [])
                    for d in self.cfg["devices"]]
         for dev, _segs in targets:
@@ -184,4 +188,18 @@ class SyncEngine:
                     dev.dreamview(False)
                 except OSError:
                     pass
+            self.status = "stopped"
+
+    def _run_iracing(self):
+        """iRacing telemetry mode. Imported lazily so engine.py never requires
+        irsdk to be installed just to import."""
+        status = [None]
+        try:
+            import sim_mode
+            sim_mode.run(self.cfg, self._stop, self.preview, status)
+        except Exception as e:
+            status[0] = str(e)
+        finally:
+            if status[0]:
+                self.error = status[0]
             self.status = "stopped"

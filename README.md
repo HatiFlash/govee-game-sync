@@ -4,6 +4,10 @@ A **free, local** screen-to-light sync for Govee bars — no cloud, no subscript
 It captures your screen and streams matching colours to your Govee light bars over
 Govee's **LAN API**, so the lights react to *any* game or content.
 
+A free alternative to subscription tools (e.g. DNR's Govee service). It uses the
+same **DreamView LAN** mechanism DNR/SimHub use, so it can drive **individual LED
+segments** — and it's local UDP, avoiding the multi-second lag of Govee's *cloud*.
+
 ## The app (recommended)
 
 Run the GUI — it does discovery, monitor selection, segment calibration, layout,
@@ -32,10 +36,10 @@ installed. Its `config.json` is saved next to the EXE.
 ## Command-line scripts (optional)
 
 The original scripts still work without the GUI:
-
-A free alternative to subscription tools (e.g. DNR's Govee service). It uses the
-same **DreamView LAN** mechanism DNR/SimHub use, so it can drive **individual LED
-segments** — and it's local UDP, avoiding the multi-second lag of Govee's *cloud*.
+- `python sync.py` — run the sync using `config.json`
+- `python discover.py` — find your lights on the LAN
+- `python calibrate.py` — light each segment in turn to map physical order
+- `python debug_capture.py` — check which monitor the capture sees
 
 ## Modes
 
@@ -51,6 +55,31 @@ left/right split across two bars). No per-segment control.
 > **The packet protocol is verified byte-for-byte against LedFx's working
 > implementation** — enable `BB 00 01 B1 01 0A`, colours
 > `BB 00 FA B0 <mode> <count> <RGB…> <XOR>`.
+
+### `iracing` — sim telemetry (DNR-style rev bar + flags)
+
+Drives your bars straight from **iRacing's live telemetry** (shared memory)
+instead of the screen — a free take on DNR's sim lighting.
+
+**Requirements:**
+- iRacing installed and **running** (in a session, on track).
+- `pip install pyirsdk` — this is **optional**; the rest of the app works
+  without it. iRacing mode just reports it's missing and idles until installed.
+
+**What it shows (same segment layout as screen sync):**
+- **Race flags** override everything and paint the whole bar:
+  green = green, yellow/caution = flashing amber, blue = blue, white = white,
+  black = red, checkered = alternating black/white.
+- **Rev / shift bar** otherwise: segments light left-to-right (your physical
+  order) as RPM rises, ramping **green → yellow → red**, and **flash all-red**
+  at/over the shift point. Shift RPM comes from the car
+  (`DriverCarSLShiftRPM`); if unavailable it falls back to
+  `shift_rpm_fallback` (default 7500).
+- **Not on track / on pit road** -> a dim idle glow.
+
+**How to select it:** in the app, pick **Mode: iRacing** (top of the window),
+then **Start**. You still need a device + **Apply layout** done first (the rev
+bar uses those segments). Or set `"mode": "iracing"` in `config.json`.
 
 ## Setup
 
@@ -107,7 +136,9 @@ to a solid colour and see which LED lights — a calibration helper is on the ro
 
 | Key | Meaning |
 |-----|---------|
-| `mode` | `segments` (per-LED) or `ambient` (one colour per bar). |
+| `mode` | `segments` (per-LED), `ambient` (one colour per bar), or `iracing` (sim telemetry). |
+| `shift_rpm_fallback` | iRacing mode: shift RPM used when the car's value is unavailable (default 7500). |
+| `flag_colors` | iRacing mode: optional RGB overrides per flag (`green`, `yellow`, `blue`, `white`, `black`, `checkered_a`, `checkered_b`). |
 | `fps` | Capture/update rate (30 is a good start). |
 | `brightness` | 0–100, set at startup. |
 | `smoothing` | 0 = instant/snappy, 0.9 = very smooth (more lag). |
