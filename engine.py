@@ -1,0 +1,187 @@
+"""Sync engine: a controllable, threaded wrapper around screen capture +
+Govee DreamView output. The GUI drives this; the capture loop runs in a
+background thread and never touches the UI (it only updates plain data).
+"""
+import json
+import os
+import sys
+import threading
+import time
+
+import numpy as np
+import mss
+
+from govee_lan import discover, GoveeDevice
+from sync import average_color, rect_slice
+
+DEFAULTS = {
+    "mode": "segments",
+    "fps": 30,
+    "brightness": 90,
+    "smoothing": 0.5,
+    "saturation": 1.3,
+    "keepalive_sec": 2.0,
+    "monitor": 1,
+    "segment_y": 0.60,
+    "segment_h": 0.40,
+    "devices": [],   # [{"ip","sku","segments":[{x,y,w,h}...]}]
+}
+
+
+def config_path():
+    """Store config next to the EXE when frozen, else next to this file."""
+    base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) \
+        else os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, "config.json")
+
+
+def generate_segments(count, order, y, h):
+    """Build a `segments` list (indexed by physical segment) where `order` is
+    the left-to-right arrangement of segment indices on screen."""
+    seg_w = 1.0 / max(1, count)
+    segs = [None] * count
+    for pos, seg_index in enumerate(order):
+        if 0 <= seg_index < count:
+            segs[seg_index] = {"x": pos * seg_w, "y": y, "w": seg_w, "h": h}
+    # Fill any gaps (in case order was incomplete) so we never send None.
+    for i, s in enumerate(segs):
+        if s is None:
+            segs[i] = {"x": i * seg_w, "y": y, "w": seg_w, "h": h}
+    return segs
+
+
+class SyncEngine:
+    def __init__(self):
+        self.cfg = dict(DEFAULTS)
+        self.load()
+        self._thread = None
+        self._stop = threading.Event()
+        self.status = "stopped"
+        self.preview = {}     # ip -> list[(r,g,b)]
+        self.error = None
+
+    # ── config ──────────────────────────────────────────────────────────────
+    def load(self):
+        path = config_path()
+        if os.path.exists(path):
+            try:
+                with open(path) as f:
+                    self.cfg.update(json.load(f))
+            except ValueError:
+                pass
+        return self.cfg
+
+    def save(self):
+        with open(config_path(), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(self.cfg, f, indent=2)
+
+    # ── helpers the UI calls ────────────────────────────────────────────────
+    @staticmethod
+    def list_monitors():
+        with mss.mss() as sct:
+            return [dict(m) for m in sct.monitors]
+
+    @staticmethod
+    def discover_devices(timeout=2.0):
+        return sorted(discover(timeout=timeout), key=lambda d: d.get("ip", ""))
+
+    def primary_device(self):
+        if self.cfg["devices"]:
+            d = self.cfg["devices"][0]
+            return GoveeDevice(d["ip"], d.get("sku"))
+        return None
+
+    def segment_count(self):
+        if self.cfg["devices"] and self.cfg["devices"][0].get("segments"):
+            return len(self.cfg["devices"][0]["segments"])
+        return 0
+
+    def light_one_segment(self, index, count):
+        """Calibration: light a single segment white, the rest off."""
+        dev = self.primary_device()
+        if not dev:
+            return
+        dev.turn(True)
+        dev.brightness(100)
+        dev.dreamview(True)
+        colors = [(0, 0, 0)] * count
+        if 0 <= index < count:
+            colors[index] = (255, 255, 255)
+        dev.segments(colors)
+
+    # ── run loop ────────────────────────────────────────────────────────────
+    @property
+    def is_running(self):
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self):
+        if self.is_running:
+            return
+        if not self.cfg["devices"]:
+            self.error = "No device configured. Discover and set up a device first."
+            return
+        self.error = None
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=2.0)
+        self.status = "stopped"
+
+    def _run(self):
+        self.status = "running"
+        targets = [(GoveeDevice(d["ip"], d.get("sku")), d.get("segments") or [])
+                   for d in self.cfg["devices"]]
+        for dev, _segs in targets:
+            dev.turn(True)
+            dev.brightness(self.cfg["brightness"])
+            dev.dreamview(True)
+
+        smoothing = float(self.cfg["smoothing"])
+        sat = float(self.cfg["saturation"])
+        frame_time = 1.0 / max(1, int(self.cfg["fps"]))
+        keepalive = float(self.cfg["keepalive_sec"])
+        smoothed = {}
+        last_arm = time.time()
+
+        try:
+            with mss.mss() as sct:
+                monitor = sct.monitors[int(self.cfg["monitor"])]
+                while not self._stop.is_set():
+                    t0 = time.time()
+                    frame = np.asarray(sct.grab(monitor))
+
+                    if t0 - last_arm >= keepalive:
+                        for dev, _segs in targets:
+                            dev.dreamview(True)
+                        last_arm = t0
+
+                    for dev, segs in targets:
+                        colors = []
+                        for idx, rect in enumerate(segs):
+                            r, g, b = average_color(rect_slice(frame, rect), sat)
+                            key = (dev.ip, idx)
+                            pr, pg, pb = smoothed.get(key, (r, g, b))
+                            r = pr * smoothing + r * (1 - smoothing)
+                            g = pg * smoothing + g * (1 - smoothing)
+                            b = pb * smoothing + b * (1 - smoothing)
+                            smoothed[key] = (r, g, b)
+                            colors.append((r, g, b))
+                        dev.segments(colors)
+                        self.preview[dev.ip] = [(int(r), int(g), int(b)) for r, g, b in colors]
+
+                    dt = time.time() - t0
+                    if dt < frame_time:
+                        time.sleep(frame_time - dt)
+        except Exception as e:  # surface to the UI rather than dying silently
+            self.error = str(e)
+        finally:
+            for dev, _segs in targets:
+                try:
+                    dev.dreamview(False)
+                except OSError:
+                    pass
+            self.status = "stopped"

@@ -1,0 +1,18 @@
+@echo off
+REM Build a single-file Windows EXE for Govee Game Sync.
+REM Output: dist\GoveeGameSync.exe  (double-click to run; no Python needed)
+
+echo Installing build + runtime dependencies...
+pip install -r requirements.txt
+pip install pyinstaller
+
+echo.
+echo Building EXE...
+pyinstaller --onefile --windowed --name GoveeGameSync --clean app.py
+
+echo.
+echo ============================================================
+echo  Done. Your app is here:  dist\GoveeGameSync.exe
+echo  config.json is created next to the EXE on first save.
+echo ============================================================
+pause
