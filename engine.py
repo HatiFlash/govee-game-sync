@@ -60,6 +60,7 @@ class SyncEngine:
         self.status = "stopped"
         self.preview = {}     # ip -> list[(r,g,b)]
         self.error = None
+        self._test_stop = None   # holds a running segment-test stream
 
     # ── config ──────────────────────────────────────────────────────────────
     def load(self):
@@ -97,18 +98,41 @@ class SyncEngine:
             return len(self.cfg["devices"][0]["segments"])
         return 0
 
-    def light_one_segment(self, index, count):
-        """Calibration: light a single segment white, the rest off."""
+    def _cancel_test(self):
+        if self._test_stop:
+            self._test_stop.set()
+            self._test_stop = None
+
+    def light_one_segment(self, index, count, hold_sec=30.0):
+        """Calibration: light a single segment white and HOLD it by streaming
+        with keep-alive, so DreamView mode doesn't revert (a single packet makes
+        the bar fall back to its default scene). Stays lit until the next test,
+        Start, Stop, or until hold_sec elapses."""
+        if self.is_running:
+            return
         dev = self.primary_device()
         if not dev:
             return
-        dev.turn(True)
-        dev.brightness(100)
-        dev.dreamview(True)
+        self._cancel_test()
+        stop = threading.Event()
+        self._test_stop = stop
         colors = [(0, 0, 0)] * count
         if 0 <= index < count:
             colors[index] = (255, 255, 255)
-        dev.segments(colors)
+
+        def run():
+            try:
+                dev.turn(True)
+                dev.brightness(100)
+                end = time.time() + hold_sec
+                while not stop.is_set() and time.time() < end:
+                    dev.dreamview(True)   # re-arm so the stream stays in DreamView
+                    dev.segments(colors)
+                    time.sleep(0.4)
+            except OSError:
+                pass
+
+        threading.Thread(target=run, daemon=True).start()
 
     # ── run loop ────────────────────────────────────────────────────────────
     @property
@@ -121,12 +145,14 @@ class SyncEngine:
         if not self.cfg["devices"]:
             self.error = "No device configured. Discover and set up a device first."
             return
+        self._cancel_test()
         self.error = None
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
     def stop(self):
+        self._cancel_test()
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=2.0)
