@@ -258,11 +258,13 @@ class App(tk.Tk):
         if self.engine.error:
             messagebox.showerror("Could not start", self.engine.error)
             return
+        self._running_intent = True
         self.start_btn.config(state="disabled")
         self.stop_btn.config(state="normal")
         self.status_var.set("Running")
 
     def on_stop(self):
+        self._running_intent = False
         self.engine.stop()
         self.start_btn.config(state="normal")
         self.stop_btn.config(state="disabled")
@@ -280,7 +282,11 @@ class App(tk.Tk):
             for i, (r, g, b) in enumerate(colors):
                 self.canvas.create_rectangle(i * seg_w, 0, (i + 1) * seg_w, 42,
                                              fill=f"#{r:02x}{g:02x}{b:02x}", width=0)
-        if self.engine.error and self.engine.is_running is False and self.status_var.get() == "Running":
+        # Mirror the live engine status (e.g. "paused (screen locked)") while running.
+        if getattr(self, "_running_intent", False) and self.engine.is_running:
+            self.status_var.set(self.engine.status.capitalize())
+        # Only a real failure (engine actually stopped with an error) raises a dialog.
+        if self.engine.error and self.engine.is_running is False and getattr(self, "_running_intent", False):
             self.on_stop()
             messagebox.showerror("Sync error", self.engine.error)
         self.after(120, self._poll_preview)
