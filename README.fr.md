@@ -14,7 +14,7 @@ sans compte, sans abonnement**, et très léger.
 |---|---|---|
 | Fonctionne **100 % en local** (UDP sur votre réseau) | ✅ | selon la fonction / le compte |
 | Compte Govee, cloud ou internet nécessaire | ❌ jamais | compte requis |
-| Poids | un petit programme dédié, discret dans la zone de notification | application de bureau complète |
+| Taille sur disque | **~30 Mo** (un seul EXE, sans installation) | ~330 Mo installés |
 | Contrôle **par segment** (DreamView), jusqu'à 10 segments | ✅ une zone d'écran par segment de LED | ✅ |
 | Choisir précisément la zone d'écran suivie par chaque segment | ✅ | limité |
 | Réglage lissage / saturation / luminosité / FPS | ✅ | partiel |

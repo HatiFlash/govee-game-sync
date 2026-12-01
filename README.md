@@ -14,7 +14,7 @@ no account, no subscription**, and a tiny footprint.
 |---|---|---|
 | Runs **100% locally** (UDP on your LAN) | ✅ | depends on the feature / account |
 | Needs a Govee account, cloud or internet | ❌ never | account needed |
-| Weight | one small single-purpose program, runs quietly in the tray | full-featured desktop application |
+| Size on disk | **~30 MB** (single EXE, no install) | ~330 MB installed |
 | Per-**segment** control (DreamView), up to 10 segments | ✅ one screen zone per LED segment | ✅ |
 | Choose exactly which screen area each segment follows | ✅ | limited |
 | Smoothing / saturation / brightness / FPS tuning | ✅ | partial |
