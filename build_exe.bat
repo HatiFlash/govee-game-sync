@@ -8,7 +8,7 @@ pip install pyinstaller
 
 echo.
 echo Building EXE...
-pyinstaller --onefile --windowed --name GoveeGameSync --icon icon.ico --add-data "icon.ico;." --clean app.py
+pyinstaller --onefile --windowed --name GoveeGameSync --icon icon.ico --add-data "icon.ico;." --collect-all dxcam --hidden-import comtypes --clean app.py
 
 echo.
 echo ============================================================

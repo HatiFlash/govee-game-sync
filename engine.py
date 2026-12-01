@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 import mss
-from mss.exception import ScreenShotError
+from capture import open_capture, CaptureError
 
 from govee_lan import discover, GoveeDevice
 from sync import average_color, rect_slice
@@ -179,27 +179,25 @@ class SyncEngine:
         last_arm = time.time()
 
         try:
-            sct = mss.mss()
+            cap = open_capture(int(self.cfg["monitor"]))
             try:
-                monitor = sct.monitors[int(self.cfg["monitor"])]
                 while not self._stop.is_set():
                     t0 = time.time()
                     try:
-                        frame = np.asarray(sct.grab(monitor))
-                    except ScreenShotError:
-                        # The screen is locked (secure desktop) or the cached GDI
-                        # device context went stale across a lock/unlock. Don't
-                        # crash the sync — pause, rebuild the capture object, and
-                        # wait for the desktop to come back, then resume.
+                        frame = cap.grab()
+                    except CaptureError:
+                        # The screen is locked (secure desktop) or the capture
+                        # session was lost (lock/unlock, resolution change).
+                        # Don't crash the sync: pause, rebuild the capture and
+                        # resume when the desktop is back.
                         self.status = "paused (screen locked)"
-                        try:
-                            sct.close()
-                        except Exception:
-                            pass
+                        cap.close()
                         if self._stop.wait(1.0):
                             break
-                        sct = mss.mss()
-                        monitor = sct.monitors[int(self.cfg["monitor"])]
+                        try:
+                            cap = open_capture(int(self.cfg["monitor"]))
+                        except Exception:
+                            pass
                         last_arm = 0.0   # force a DreamView re-arm on resume
                         continue
                     if self.status != "running":
@@ -228,10 +226,7 @@ class SyncEngine:
                     if dt < frame_time:
                         time.sleep(frame_time - dt)
             finally:
-                try:
-                    sct.close()
-                except Exception:
-                    pass
+                cap.close()
         except Exception as e:  # surface to the UI rather than dying silently
             self.error = str(e)
         finally:
