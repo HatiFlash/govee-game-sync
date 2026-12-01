@@ -1,37 +1,49 @@
+<p align="right"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
 # Govee Game Sync
 
-A **free, local** screen-to-light sync for Govee bars — no cloud, no subscription.
-It captures your screen and streams matching colours to your Govee light bars over
-Govee's **LAN API**, so the lights react to *any* game or content.
+**Free, 100% local screen-to-light sync for Govee RGBIC light bars.**
+Your lights follow what's on your screen (games, movies, anything) — with **no cloud,
+no account, no subscription**, and a tiny footprint.
 
-A free alternative to subscription tools (e.g. DNR's Govee service). It uses the
-same **DreamView LAN** mechanism DNR/SimHub use, so it can drive **individual LED
-segments** — and it's local UDP, avoiding the multi-second lag of Govee's *cloud*.
+<p align="center"><img src="docs/screenshot.png" alt="Govee Game Sync window" width="360"></p>
 
-## The app (recommended)
+## Why use it instead of the official Govee app?
 
-Run the GUI — it does discovery, monitor selection, segment calibration, layout,
-tuning, and Start/Stop all in one window:
+| | **Govee Game Sync** | Official Govee desktop app |
+|---|---|---|
+| Runs **100% locally** (UDP on your LAN) | ✅ | depends on the feature / account |
+| Needs a Govee account, cloud or internet | ❌ never | account needed |
+| Weight | one small single-purpose program, runs quietly in the tray | full-featured desktop application |
+| Per-**segment** control (DreamView), up to 10 segments | ✅ one screen zone per LED segment | ✅ |
+| Choose exactly which screen area each segment follows | ✅ | limited |
+| Smoothing / saturation / brightness / FPS tuning | ✅ | partial |
+| Free and open source (MIT) | ✅ | ❌ |
+| Sim racing mode (iRacing flags + rev bar) | ✅ | ❌ |
 
-```
-pip install -r requirements.txt
-python app.py
-```
+*Local* means low latency (no round trip to a server) and everything keeps working
+without internet. Nothing leaves your network — no telemetry, no screen content uploaded.
 
-**In-app setup:**
-1. **Discover lights** — finds your Govee bar on the LAN.
-2. **Capture monitor** — pick the screen to sync from.
-3. **Segments & layout** — set total segments; use **Test a segment** to see which
-   physical LED each index is, type the **left-to-right order**, set the strip
-   position, then **Apply layout**.
-4. **Feel** — brightness / smoothing / saturation / FPS.
-5. **Start**. The live preview shows what's being sent.
+## Features
 
-### Build a standalone EXE
+- 🔍 **Auto-discovery** of your Govee lights on the LAN
+- 🖥️ **Pick the monitor** to follow (works on 4K / high-refresh screens)
+- 🎨 **Per-segment layout**: map a screen rectangle to each LED segment, with a calibration helper ("Light it") to find the physical order
+- 🎚️ **Tune the feel**: brightness, smoothing, saturation, FPS, with a **live preview** of the colours being sent
+- 🧰 **Tray icon**: close the window and it **keeps syncing in the background**; right-click the icon to show / start / stop / quit
+- 🚀 **Launch at Windows startup** (one checkbox) — starts hidden and syncs by itself
+- 🔒 **Survives lock/unlock** of the Windows session (pauses, then resumes)
+- 🏎️ **iRacing mode**: race flags + a rev/shift bar on your lights (optional, needs `pyirsdk`)
+- ⚡ **DXGI screen capture** (GPU): **no mouse-cursor flicker and no loss of desktop smoothness** on 144/240 Hz monitors. The older GDI-based capture (`mss`) made the cursor flicker and dropped window dragging to 30–60 fps. It falls back to `mss` automatically if DXGI isn't available.
 
-Double-click **`build_exe.bat`** (or run the PyInstaller line inside it). The result
-is `dist\GoveeGameSync.exe` — a single file your daughter can run with no Python
-installed. Its `config.json` is saved next to the EXE.
+## Quick start
+
+1. In the **Govee Home** app: device → Settings → **LAN Control = ON**. PC and lights on the same network.
+2. Run from source: `pip install -r requirements.txt` then `python app.py` (or build the EXE, see below)
+3. In the app: **Discover lights** → choose the **capture monitor** → set segments/layout → **Apply layout** → **Start**.
+4. (Optional) tick **Launch at Windows startup**.
+
+Build your own EXE: double-click `build_exe.bat` → `dist\GoveeGameSync.exe` (its `config.json` is saved next to the EXE).
 
 ## Command-line scripts (optional)
 

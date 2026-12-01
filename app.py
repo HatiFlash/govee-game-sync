@@ -12,6 +12,40 @@ from tkinter import ttk, messagebox
 
 from engine import SyncEngine, generate_segments
 
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_NAME = "GoveeGameSync"
+
+
+def _autostart_command():
+    """Command line registered in the Windows Run key (starts hidden in the tray)."""
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --autostart'
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    exe = pyw if os.path.exists(pyw) else sys.executable
+    return f'"{exe}" "{os.path.abspath(__file__)}" --autostart'
+
+
+def autostart_enabled():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
+            winreg.QueryValueEx(k, _RUN_NAME)
+        return True
+    except Exception:
+        return False
+
+
+def set_autostart(enabled):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if enabled:
+            winreg.SetValueEx(k, _RUN_NAME, 0, winreg.REG_SZ, _autostart_command())
+        else:
+            try:
+                winreg.DeleteValue(k, _RUN_NAME)
+            except FileNotFoundError:
+                pass
+
 
 def _resource(name):
     """Path to a bundled resource, whether running from source or a PyInstaller EXE."""
@@ -23,8 +57,8 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Govee Game Sync")
-        self.geometry("520x680")
-        self.minsize(480, 640)
+        self.geometry("520x710")
+        self.minsize(480, 670)
         try:
             self.iconbitmap(_resource("icon.ico"))
         except Exception:
@@ -53,6 +87,16 @@ class App(tk.Tk):
         self.start_btn.pack(side="right")
         self.stop_btn = ttk.Button(top, text="Stop", command=self.on_stop, state="disabled")
         self.stop_btn.pack(side="right", padx=6)
+
+        # Launch at Windows startup (hidden in the tray, sync starts by itself)
+        self.autostart_var = tk.BooleanVar(value=autostart_enabled())
+        ttk.Checkbutton(self, text="Launch at Windows startup (starts in the tray and syncs automatically)",
+                        variable=self.autostart_var, command=self._toggle_autostart).pack(anchor="w", padx=10)
+        if self.autostart_var.get():
+            try:
+                set_autostart(True)   # refresh the path if the EXE was moved
+            except Exception:
+                pass
 
         # Mode selector (Screen sync vs iRacing telemetry)
         modef = ttk.Frame(self)
@@ -291,6 +335,13 @@ class App(tk.Tk):
             messagebox.showerror("Sync error", self.engine.error)
         self.after(120, self._poll_preview)
 
+    def _toggle_autostart(self):
+        try:
+            set_autostart(self.autostart_var.get())
+        except Exception as e:
+            self.autostart_var.set(autostart_enabled())
+            messagebox.showerror("Autostart", f"Could not change the startup setting: {e}")
+
     def _on_close(self):
         try:
             self.engine.stop()
@@ -298,5 +349,57 @@ class App(tk.Tk):
             self.destroy()
 
 
+class TrayIcon:
+    """Notification-area icon (the hidden-icons menu next to the clock).
+
+    Closing the window hides it here; "Quitter" really exits. pystray runs on
+    its own thread, so its callbacks only push requests onto a queue that the
+    Tk main loop drains.
+    """
+
+    def __init__(self, app):
+        import queue
+        import pystray
+        from PIL import Image
+        self.app = app
+        self.q = queue.Queue()
+        menu = pystray.Menu(
+            pystray.MenuItem("Afficher", lambda *_: self.q.put("show"), default=True),
+            pystray.MenuItem(lambda _: "Arrêter la synchro" if app.engine.is_running else "Démarrer la synchro",
+                             lambda *_: self.q.put("toggle")),
+            pystray.MenuItem("Quitter", lambda *_: self.q.put("quit")),
+        )
+        self.icon = pystray.Icon("GoveeGameSync", Image.open(_resource("icon.ico")), "Govee Game Sync", menu)
+        self.icon.run_detached()
+        app.protocol("WM_DELETE_WINDOW", app.withdraw)   # X = hide to tray
+        app.after(200, self._drain)
+
+    def _drain(self):
+        while not self.q.empty():
+            cmd = self.q.get()
+            if cmd == "show":
+                self.app.deiconify(); self.app.lift(); self.app.focus_force()
+            elif cmd == "toggle":
+                self.app.on_stop() if self.app.engine.is_running else self.app.on_start()
+            elif cmd == "quit":
+                self.icon.stop()
+                self.app._on_close()
+                return
+        self.app.after(200, self._drain)
+
+
 if __name__ == "__main__":
-    App().mainloop()
+    app = App()
+    try:
+        tray = TrayIcon(app)
+    except Exception:
+        tray = None   # no tray available: behave like the original app
+    if "--autostart" in sys.argv:
+        # Launched at Windows logon: no window / no taskbar button, only the
+        # tray icon; start syncing once the network has had time to come up.
+        if tray:
+            app.withdraw()
+        else:
+            app.iconify()
+        app.after(15000, app.on_start)
+    app.mainloop()

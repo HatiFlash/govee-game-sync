@@ -1,6 +1,8 @@
 mss>=9.0.1
 numpy>=1.24
 dxcam>=0.0.5   # DXGI screen capture (no cursor flicker); falls back to mss
+pystray>=0.19   # tray icon (keeps syncing when the window is closed)
+Pillow>=10.0
 # Optional: only needed for "iRacing" telemetry mode (Windows + iRacing running).
 # The core screen-sync app works without it. Install with: pip install pyirsdk
 # pyirsdk>=1.3.5
