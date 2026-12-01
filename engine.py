@@ -200,7 +200,7 @@ class SyncEngine:
                             pass
                         last_arm = 0.0   # force a DreamView re-arm on resume
                         continue
-                    if self.status != "running":
+                    if self.status not in ("running", "waiting for lights"):
                         self.status = "running"
 
                     if t0 - last_arm >= keepalive:
@@ -221,6 +221,16 @@ class SyncEngine:
                             colors.append((r, g, b))
                         dev.segments(colors)
                         self.preview[dev.ip] = [(int(r), int(g), int(b)) for r, g, b in colors]
+
+                    if any(dev.failing for dev, _segs in targets):
+                        # Lights unreachable (network hiccup / wake from sleep):
+                        # keep going, retry gently, re-arm DreamView on recovery.
+                        self.status = "waiting for lights"
+                        last_arm = 0.0
+                        if self._stop.wait(0.5):
+                            break
+                    elif self.status == "waiting for lights":
+                        self.status = "running"
 
                     dt = time.time() - t0
                     if dt < frame_time:
