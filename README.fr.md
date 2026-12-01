@@ -39,7 +39,7 @@ internet. Rien ne quitte votre réseau : pas de télémétrie, aucun contenu d'�
 ## Démarrage rapide
 
 1. Dans l'appli **Govee Home** : appareil → Paramètres → **Contrôle LAN = activé**. PC et lumières sur le même réseau.
-2. Lancer depuis les sources : `pip install -r requirements.txt` puis `python app.py` (ou construire l'EXE, voir plus bas)
+2. **[Télécharger GoveeGameSync.exe](https://github.com/HatiFlash/govee-game-sync/releases/latest)** (Windows, sans installation) — ou lancer depuis les sources : `pip install -r requirements.txt` puis `python app.py` (ou construire l'EXE, voir plus bas)
 3. Dans l'appli : **Discover lights** → choisir l'**écran à capturer** → régler segments / disposition → **Apply layout** → **Start**.
 4. (Optionnel) cocher **Launch at Windows startup**.
 

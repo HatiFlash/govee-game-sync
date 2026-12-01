@@ -39,7 +39,7 @@ without internet. Nothing leaves your network — no telemetry, no screen conten
 ## Quick start
 
 1. In the **Govee Home** app: device → Settings → **LAN Control = ON**. PC and lights on the same network.
-2. Run from source: `pip install -r requirements.txt` then `python app.py` (or build the EXE, see below)
+2. **[Download GoveeGameSync.exe](https://github.com/HatiFlash/govee-game-sync/releases/latest)** (Windows, no install) — or run from source: `pip install -r requirements.txt` then `python app.py` (or build the EXE, see below)
 3. In the app: **Discover lights** → choose the **capture monitor** → set segments/layout → **Apply layout** → **Start**.
 4. (Optional) tick **Launch at Windows startup**.
 
