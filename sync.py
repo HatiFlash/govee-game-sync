@@ -17,6 +17,7 @@ import time
 import numpy as np
 import mss
 
+from capture import list_monitors
 from govee_lan import discover, GoveeDevice
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
@@ -120,7 +121,7 @@ def run_segments(cfg):
     total = sum(len(s) for _d, s in targets)
     print(f"\nSegment sync: {len(targets)} device(s), {total} segments at {cfg['fps']} fps. Ctrl+C to stop.\n")
     with mss.mss() as sct:
-        monitor = sct.monitors[cfg["monitor"]]
+        monitor = list_monitors()[cfg["monitor"]]
         try:
             while True:
                 t0 = time.time()
@@ -177,7 +178,7 @@ def run_ambient(cfg):
 
     print(f"\nAmbient sync at {cfg['fps']} fps. Ctrl+C to stop.\n")
     with mss.mss() as sct:
-        monitor = sct.monitors[cfg["monitor"]]
+        monitor = list_monitors()[cfg["monitor"]]
         try:
             while True:
                 t0 = time.time()

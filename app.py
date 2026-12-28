@@ -4,13 +4,15 @@ Discover lights, pick a monitor, calibrate/lay out segments, tune the feel, and
 Start/Stop the screen sync - all in one window. Built on Tkinter so it packages
 into a single EXE with no extra runtime dependencies.
 """
+import logging
+import logging.handlers
 import os
 import sys
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from engine import SyncEngine, generate_segments
+from engine import SyncEngine, config_path, generate_segments
 
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_NAME = "GoveeGameSync"
@@ -388,7 +390,21 @@ class TrayIcon:
         self.app.after(200, self._drain)
 
 
+def _setup_log():
+    """Small log next to config.json: which capture is used, and why it changed."""
+    try:
+        path = os.path.join(os.path.dirname(config_path()), "govee-sync.log")
+        h = logging.handlers.RotatingFileHandler(path, maxBytes=200_000, backupCount=1, encoding="utf-8")
+    except OSError:
+        return
+    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger = logging.getLogger("govee")
+    logger.addHandler(h)
+    logger.setLevel(logging.INFO)
+
+
 if __name__ == "__main__":
+    _setup_log()
     app = App()
     try:
         tray = TrayIcon(app)

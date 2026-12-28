@@ -9,8 +9,7 @@ import threading
 import time
 
 import numpy as np
-import mss
-from capture import open_capture, CaptureError
+from capture import ScreenCapture, CaptureError, list_monitors
 
 from govee_lan import discover, GoveeDevice
 from sync import average_color, rect_slice
@@ -81,8 +80,7 @@ class SyncEngine:
     # ── helpers the UI calls ────────────────────────────────────────────────
     @staticmethod
     def list_monitors():
-        with mss.mss() as sct:
-            return [dict(m) for m in sct.monitors]
+        return list_monitors()
 
     @staticmethod
     def discover_devices(timeout=2.0):
@@ -179,29 +177,28 @@ class SyncEngine:
         last_arm = time.time()
 
         try:
-            cap = open_capture(int(self.cfg["monitor"]))
+            cap = ScreenCapture(int(self.cfg["monitor"]))
             try:
                 while not self._stop.is_set():
                     t0 = time.time()
                     try:
                         frame = cap.grab()
                     except CaptureError:
-                        # The screen is locked (secure desktop) or the capture
-                        # session was lost (lock/unlock, resolution change).
-                        # Don't crash the sync: pause, rebuild the capture and
-                        # resume when the desktop is back.
-                        self.status = "paused (screen locked)"
-                        cap.close()
+                        # Screen locked, asleep or changing mode. Don't crash
+                        # the sync: `cap` reopens by itself on the next grab.
+                        self.status = "paused (waiting for the screen)"
+                        last_arm = 0.0   # force a DreamView re-arm on resume
                         if self._stop.wait(1.0):
                             break
-                        try:
-                            cap = open_capture(int(self.cfg["monitor"]))
-                        except Exception:
-                            pass
-                        last_arm = 0.0   # force a DreamView re-arm on resume
                         continue
-                    if self.status not in ("running", "waiting for lights"):
-                        self.status = "running"
+                    running = ("running" if cap.backend == "dxgi" else
+                               "running (compatibility capture, cursor may flicker)")
+                    if self.status != "waiting for lights":
+                        self.status = running
+                    if frame is None:    # no picture yet
+                        if self._stop.wait(frame_time):
+                            break
+                        continue
 
                     if t0 - last_arm >= keepalive:
                         for dev, _segs in targets:
@@ -230,7 +227,7 @@ class SyncEngine:
                         if self._stop.wait(0.5):
                             break
                     elif self.status == "waiting for lights":
-                        self.status = "running"
+                        self.status = running
 
                     dt = time.time() - t0
                     if dt < frame_time:

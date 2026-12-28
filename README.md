@@ -34,7 +34,7 @@ without internet. Nothing leaves your network — no telemetry, no screen conten
 - 🚀 **Launch at Windows startup** (one checkbox) — starts hidden and syncs by itself
 - 🔒 **Survives lock/unlock** of the Windows session (pauses, then resumes)
 - 🏎️ **iRacing mode**: race flags + a rev/shift bar on your lights (optional, needs `pyirsdk`)
-- ⚡ **DXGI screen capture** (GPU): **no mouse-cursor flicker and no loss of desktop smoothness** on 144/240 Hz monitors. The older GDI-based capture (`mss`) made the cursor flicker and dropped window dragging to 30–60 fps. It falls back to `mss` automatically if DXGI isn't available.
+- ⚡ **DXGI screen capture** (GPU): **no mouse-cursor flicker and no loss of desktop smoothness** on 144/240 Hz monitors. The older GDI-based capture (`mss`) made the cursor flicker and dropped window dragging to 30–60 fps. After a lock, a sleep or a display change it waits for DXGI to come back; `mss` is only used on PCs where DXGI never works, and the status line says so.
 
 ## Quick start
 

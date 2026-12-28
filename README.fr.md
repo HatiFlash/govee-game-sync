@@ -34,7 +34,7 @@ internet. Rien ne quitte votre réseau : pas de télémétrie, aucun contenu d'�
 - 🚀 **Lancement au démarrage de Windows** (une case à cocher) — démarre caché et synchronise tout seul
 - 🔒 **Résiste au verrouillage** de la session Windows (pause, puis reprise)
 - 🏎️ **Mode iRacing** : drapeaux de course + barre de régime sur vos lumières (optionnel, nécessite `pyirsdk`)
-- ⚡ **Capture d'écran DXGI** (GPU) : **plus de clignotement du curseur ni de perte de fluidité** sur les écrans 144/240 Hz. L'ancienne capture GDI (`mss`) faisait clignoter le curseur et ramenait le déplacement des fenêtres à 30–60 fps. Repli automatique sur `mss` si DXGI n'est pas disponible.
+- ⚡ **Capture d'écran DXGI** (GPU) : **plus de clignotement du curseur ni de perte de fluidité** sur les écrans 144/240 Hz. L'ancienne capture GDI (`mss`) faisait clignoter le curseur et ramenait le déplacement des fenêtres à 30–60 fps. Après un verrouillage, une veille ou un changement d'écran, l'appli attend le retour de DXGI ; `mss` ne sert que sur les PC où DXGI ne marche jamais, et la ligne d'état l'indique.
 
 ## Démarrage rapide
 

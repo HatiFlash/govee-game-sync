@@ -2,7 +2,7 @@
 Change what's on screen and watch which index's numbers move - that's the
 monitor to put in config.json ("monitor": N).
 
-In mss, index [0] = all monitors combined; [1], [2], ... = individual monitors.
+Index [0] = all monitors combined; [1] = primary, [2], ... = the others.
 
     python debug_capture.py
 """
@@ -11,12 +11,14 @@ import time
 import numpy as np
 import mss
 
+from capture import list_monitors
+
 from sync import average_color
 
 
 def main():
     with mss.mss() as sct:
-        mons = sct.monitors
+        mons = list_monitors()
         print("Detected monitors:")
         for i, m in enumerate(mons):
             tag = "all-combined" if i == 0 else f"monitor {i}"
